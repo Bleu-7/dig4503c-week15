@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { getGames, updateStatus, removeGame } from '@/lib/gameLogService'
 import ReviewForm from '@/components/ReviewForm'
 import TrailerModal from '@/components/TrailerModal'
@@ -10,6 +10,22 @@ function GameLog({ refreshKey, onRemove }) {
   const [games, setGames] = useState([])
   const [openReviewId, setOpenReviewId] = useState(null)
   const [trailerGame, setTrailerGame] = useState(null)
+  const [sortBy, setSortBy] = useState('addedAt')
+  const [sortDir, setSortDir] = useState('desc')
+
+  const sortedGames = useMemo(() => {
+    return [...games].sort((a, b) => {
+      let cmp = 0
+      if (sortBy === 'name') {
+        cmp = a.name.localeCompare(b.name)
+      } else if (sortBy === 'releaseYear') {
+        cmp = (a.releaseYear ?? '').localeCompare(b.releaseYear ?? '')
+      } else {
+        cmp = (a.addedAt ?? '').localeCompare(b.addedAt ?? '')
+      }
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+  }, [games, sortBy, sortDir])
 
   useEffect(() => {
     getGames().then(setGames).catch(console.error)
@@ -50,9 +66,28 @@ function GameLog({ refreshKey, onRemove }) {
 
   return (
     <div>
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">My Log</h2>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">My Log</h2>
+        <div className="flex items-center gap-2">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-300 focus:border-violet-500 focus:outline-none"
+          >
+            <option value="addedAt">Date Added</option>
+            <option value="releaseYear">Release Year</option>
+            <option value="name">A – Z</option>
+          </select>
+          <button
+            onClick={() => setSortDir((d) => d === 'asc' ? 'desc' : 'asc')}
+            className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 text-xs text-zinc-300 transition-colors hover:border-violet-500 hover:text-violet-400"
+          >
+            {sortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
+          </button>
+        </div>
+      </div>
       <ul className="space-y-2">
-        {games.map((game) => (
+        {sortedGames.map((game) => (
           <li key={game.id} className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900">
             <div className="flex items-start gap-4 p-3">
               {game.coverUrl ? (
@@ -73,7 +108,7 @@ function GameLog({ refreshKey, onRemove }) {
                     )}
                   </div>
                 )}
-                <div className="mt-2 flex items-center gap-1.5">
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <select
                     value={game.status}
                     onChange={(e) => handleStatusChange(game.id, e.target.value)}
